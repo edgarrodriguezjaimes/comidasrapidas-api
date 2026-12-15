@@ -1,10 +1,14 @@
 package com.restaurante.comidasrapidas_api.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.restaurante.comidasrapidas_api.model.DetallePedido;
 import com.restaurante.comidasrapidas_api.model.Pedido;
 import com.restaurante.comidasrapidas_api.model.Producto;
 import com.restaurante.comidasrapidas_api.repository.PedidoRepository;
@@ -23,7 +27,6 @@ public class RestauranteService {
         this.pedidoRepo = pedidoRepo;
     }
 
-    // Se ejecuta al arrancar: si la tabla está vacía, inserta el menú inicial
     @PostConstruct
     public void inicializarMenu() {
         if (productoRepo.count() == 0) {
@@ -45,16 +48,24 @@ public class RestauranteService {
     }
 
     public Pedido crearPedido(String cliente, String metodoPago, List<Long> idsProductos) {
-        List<Producto> seleccionados = productoRepo.findAllById(idsProductos);
+        Map<Long, Long> conteoPorId = idsProductos.stream()
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
 
-        double subtotal = seleccionados.stream()
-                .mapToDouble(Producto::getPrecio)
-                .sum();
+        List<DetallePedido> detalles = new ArrayList<>();
+        double subtotal = 0;
+
+        for (Map.Entry<Long, Long> entrada : conteoPorId.entrySet()) {
+            Producto prod = productoRepo.findById(entrada.getKey()).orElseThrow();
+            int cantidad = entrada.getValue().intValue();
+            
+            detalles.add(new DetallePedido(prod, cantidad));
+            subtotal += prod.getPrecio() * cantidad;
+        }
 
         double totalFinal = "EFECTIVO".equalsIgnoreCase(metodoPago) ? subtotal * 0.90 : subtotal;
 
-        Pedido nuevoPedido = new Pedido(cliente, metodoPago.toUpperCase(), seleccionados, totalFinal);
-        return pedidoRepo.save(nuevoPedido); // Guarda en la base de datos real
+        Pedido nuevoPedido = new Pedido(cliente, metodoPago.toUpperCase(), detalles, totalFinal);
+        return pedidoRepo.save(nuevoPedido);
     }
 
     public List<Pedido> obtenerHistorial() {
