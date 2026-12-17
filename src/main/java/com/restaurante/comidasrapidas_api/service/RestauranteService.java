@@ -1,10 +1,15 @@
 package com.restaurante.comidasrapidas_api.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 import org.springframework.stereotype.Service;
 
@@ -90,22 +95,26 @@ public class RestauranteService {
         return pedidoRepo.save(pedido);
     }
 
-    public Map<String, Object> obtenerEstadisticas() {
-        List<Pedido> todos = pedidoRepo.findAll();
+    public Map<String, Object> obtenerReportePorFechas(LocalDate fechaInicio, LocalDate fechaFin) {
+        LocalDateTime inicioDia = fechaInicio.atStartOfDay();
+        LocalDateTime finDia = fechaFin.atTime(LocalTime.MAX);
 
-        double ingresosTotales = todos.stream()
+        List<Pedido> pedidosFiltrados = pedidoRepo.findByFechaBetween(inicioDia, finDia);
+
+        double ingresos = pedidosFiltrados.stream()
                 .mapToDouble(Pedido::getTotalPagado)
                 .sum();
 
-        double ticketPromedio = todos.stream()
+        double promedio = pedidosFiltrados.stream()
                 .mapToDouble(Pedido::getTotalPagado)
                 .average()
                 .orElse(0.0);
 
         return Map.of(
-                "totalPedidos", todos.size(),
-                "ingresosTotales", ingresosTotales,
-                "ticketPromedio", ticketPromedio
+                "pedidos", pedidosFiltrados,
+                "totalPedidos", pedidosFiltrados.size(),
+                "ingresosTotales", ingresos,
+                "ticketPromedio", promedio
         );
     }
 }

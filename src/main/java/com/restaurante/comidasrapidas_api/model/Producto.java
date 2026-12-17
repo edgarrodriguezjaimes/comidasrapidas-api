@@ -29,4 +29,8 @@ public class Producto {
     public String getNombre() { return nombre; }
     public double getPrecio() { return precio; }
     public String getCategoria() { return categoria; }
+
+    public void setNombre(String nombre) { this.nombre = nombre; }
+    public void setPrecio(double precio) { this.precio = precio; }
+    public void setCategoria(String categoria) { this.categoria = categoria; }
 }

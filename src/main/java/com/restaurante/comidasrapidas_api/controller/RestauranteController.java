@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api")
@@ -68,5 +69,13 @@ public class RestauranteController {
     @GetMapping("/estadisticas")
     public Map<String, Object> verEstadisticas() {
         return service.obtenerEstadisticas();
+    }
+    
+     // GET http://localhost:8080/api/reportes?inicio=2026-12-01&fin=2026-12-31
+    @GetMapping("/reportes")
+    public Map<String, Object> verReportePorFechas(
+            @RequestParam LocalDate inicio,
+            @RequestParam LocalDate fin) {
+        return service.obtenerReportePorFechas(inicio, fin);
     }
 }
