@@ -78,4 +78,11 @@ public class RestauranteController {
             @RequestParam LocalDate fin) {
         return service.obtenerReportePorFechas(inicio, fin);
     }
+
+ // GET http://localhost:8080/api/auth/login
+    @GetMapping("/auth/login")
+    public Map<String, String> validarLogin() {
+        return Map.of("mensaje", "Autenticacion exitosa", "usuario", "admin");
+    }
+
 }

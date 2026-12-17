@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.time.LocalDate;
-import java.time.LocalTime;
 
 import org.springframework.stereotype.Service;
 
@@ -93,6 +91,25 @@ public class RestauranteService {
         Pedido pedido = pedidoRepo.findById(id).orElseThrow();
         pedido.setEstado(nuevoEstado.toUpperCase());
         return pedidoRepo.save(pedido);
+    }
+
+    public Map<String, Object> obtenerEstadisticas() {
+        List<Pedido> todos = pedidoRepo.findAll();
+
+        double ingresosTotales = todos.stream()
+                .mapToDouble(Pedido::getTotalPagado)
+                .sum();
+
+        double ticketPromedio = todos.stream()
+                .mapToDouble(Pedido::getTotalPagado)
+                .average()
+                .orElse(0.0);
+
+        return Map.of(
+                "totalPedidos", todos.size(),
+                "ingresosTotales", ingresosTotales,
+                "ticketPromedio", ticketPromedio
+        );
     }
 
     public Map<String, Object> obtenerReportePorFechas(LocalDate fechaInicio, LocalDate fechaFin) {
