@@ -22,6 +22,7 @@ public class Pedido {
 
     private String nombreCliente;
     private String metodoPago;
+    private String estado = "PENDIENTE";
 
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JoinColumn(name = "pedido_id")
@@ -35,6 +36,7 @@ public class Pedido {
     public Pedido(String nombreCliente, String metodoPago, List<DetallePedido> detalles, double totalPagado) {
         this.nombreCliente = nombreCliente;
         this.metodoPago = metodoPago;
+        this.estado = "PENDIENTE";
         this.detalles = detalles;
         this.totalPagado = totalPagado;
         this.fecha = LocalDateTime.now();
@@ -43,6 +45,8 @@ public class Pedido {
     public Long getId() { return id; }
     public String getNombreCliente() { return nombreCliente; }
     public String getMetodoPago() { return metodoPago; }
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
     public List<DetallePedido> getDetalles() { return detalles; }
     public double getTotalPagado() { return totalPagado; }
     public LocalDateTime getFecha() { return fecha; }

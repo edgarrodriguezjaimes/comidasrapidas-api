@@ -47,6 +47,18 @@ public class RestauranteService {
         return productoRepo.save(nuevo);
     }
 
+    public Producto actualizarProducto(Long id, Producto datosActualizados) {
+        Producto existente = productoRepo.findById(id).orElseThrow();
+        existente.setNombre(datosActualizados.getNombre());
+        existente.setPrecio(datosActualizados.getPrecio());
+        existente.setCategoria(datosActualizados.getCategoria());
+        return productoRepo.save(existente);
+    }
+
+    public void eliminarProducto(Long id) {
+        productoRepo.deleteById(id);
+    }
+
     public Pedido crearPedido(String cliente, String metodoPago, List<Long> idsProductos) {
         Map<Long, Long> conteoPorId = idsProductos.stream()
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
@@ -70,6 +82,12 @@ public class RestauranteService {
 
     public List<Pedido> obtenerHistorial() {
         return pedidoRepo.findAll();
+    }
+
+    public Pedido actualizarEstadoPedido(Long id, String nuevoEstado) {
+        Pedido pedido = pedidoRepo.findById(id).orElseThrow();
+        pedido.setEstado(nuevoEstado.toUpperCase());
+        return pedidoRepo.save(pedido);
     }
 
     public Map<String, Object> obtenerEstadisticas() {
