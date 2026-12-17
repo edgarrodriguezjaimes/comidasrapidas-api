@@ -1,13 +1,23 @@
 package com.restaurante.comidasrapidas_api.controller;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.restaurante.comidasrapidas_api.model.Pedido;
 import com.restaurante.comidasrapidas_api.model.Producto;
 import com.restaurante.comidasrapidas_api.service.RestauranteService;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Map;
-import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api")
@@ -80,9 +90,14 @@ public class RestauranteController {
     }
 
  // GET http://localhost:8080/api/auth/login
-    @GetMapping("/auth/login")
-    public Map<String, String> validarLogin() {
-        return Map.of("mensaje", "Autenticacion exitosa", "usuario", "admin");
-    }
+@GetMapping("/auth/login")
+public Map<String, String> validarLogin(Authentication auth) {
+    String rol = auth.getAuthorities().iterator().next().getAuthority().replace("ROLE_", "");
+    return Map.of(
+        "mensaje", "Autenticacion exitosa",
+        "usuario", auth.getName(),
+        "rol", rol
+    );
+}
 
 }
