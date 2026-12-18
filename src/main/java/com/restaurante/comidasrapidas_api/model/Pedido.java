@@ -21,33 +21,53 @@ public class Pedido {
     private Long id;
 
     private String nombreCliente;
+    private String documentoCliente; // Cédula o NIT
     private String metodoPago;
     private String estado = "PENDIENTE";
+    private String atendidoPor; // Username del empleado que registró la venta
 
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JoinColumn(name = "pedido_id")
     private List<DetallePedido> detalles;
 
+    private double subtotal;
+    private double descuento;
+    private double valorIva;
+    private double servicioVoluntario;
     private double totalPagado;
     private LocalDateTime fecha;
 
     public Pedido() {}
 
-    public Pedido(String nombreCliente, String metodoPago, List<DetallePedido> detalles, double totalPagado) {
+    public Pedido(String nombreCliente, String documentoCliente, String metodoPago, String atendidoPor,
+                  List<DetallePedido> detalles, double subtotal, double descuento,
+                  double valorIva, double servicioVoluntario, double totalPagado) {
         this.nombreCliente = nombreCliente;
+        this.documentoCliente = documentoCliente;
         this.metodoPago = metodoPago;
+        this.atendidoPor = atendidoPor;
         this.estado = "PENDIENTE";
         this.detalles = detalles;
+        this.subtotal = subtotal;
+        this.descuento = descuento;
+        this.valorIva = valorIva;
+        this.servicioVoluntario = servicioVoluntario;
         this.totalPagado = totalPagado;
         this.fecha = LocalDateTime.now();
     }
 
     public Long getId() { return id; }
     public String getNombreCliente() { return nombreCliente; }
+    public String getDocumentoCliente() { return documentoCliente; }
     public String getMetodoPago() { return metodoPago; }
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
+    public String getAtendidoPor() { return atendidoPor; }
     public List<DetallePedido> getDetalles() { return detalles; }
+    public double getSubtotal() { return subtotal; }
+    public double getDescuento() { return descuento; }
+    public double getValorIva() { return valorIva; }
+    public double getServicioVoluntario() { return servicioVoluntario; }
     public double getTotalPagado() { return totalPagado; }
     public LocalDateTime getFecha() { return fecha; }
 }
