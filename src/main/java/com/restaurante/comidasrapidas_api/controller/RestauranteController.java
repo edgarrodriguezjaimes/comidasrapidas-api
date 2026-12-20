@@ -1,5 +1,6 @@
 package com.restaurante.comidasrapidas_api.controller;
 
+import com.restaurante.comidasrapidas_api.model.CierreCaja;
 import com.restaurante.comidasrapidas_api.model.Pedido;
 import com.restaurante.comidasrapidas_api.model.Producto;
 import com.restaurante.comidasrapidas_api.model.Usuario;
@@ -103,5 +104,22 @@ public class RestauranteController {
             @RequestParam LocalDate inicio,
             @RequestParam LocalDate fin) {
         return service.obtenerReportePorFechas(inicio, fin);
+    }
+
+    // --- CAJA Y ARQUEO DIARIO ---
+    @GetMapping("/caja/resumen")
+    public Map<String, Object> verResumenCaja() {
+        return service.obtenerResumenCajaHoy();
+    }
+
+    @GetMapping("/caja/cierres")
+    public List<CierreCaja> verCierresCaja() {
+        return service.listarCierresCaja();
+    }
+
+    @PostMapping("/caja/cerrar")
+    public CierreCaja cerrarCaja(@RequestBody Map<String, Double> body, Authentication auth) {
+        double efectivoContado = body.getOrDefault("efectivoContado", 0.0);
+        return service.registrarCierreCaja(efectivoContado, auth.getName());
     }
 }

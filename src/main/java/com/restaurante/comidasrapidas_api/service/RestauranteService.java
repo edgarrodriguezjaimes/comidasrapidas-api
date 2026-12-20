@@ -8,13 +8,18 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.restaurante.comidasrapidas_api.model.CierreCaja;
 import com.restaurante.comidasrapidas_api.model.DetallePedido;
 import com.restaurante.comidasrapidas_api.model.Pedido;
 import com.restaurante.comidasrapidas_api.model.Producto;
 import com.restaurante.comidasrapidas_api.model.Usuario;
+import com.restaurante.comidasrapidas_api.repository.CierreCajaRepository;
 import com.restaurante.comidasrapidas_api.repository.PedidoRepository;
 import com.restaurante.comidasrapidas_api.repository.ProductoRepository;
 import com.restaurante.comidasrapidas_api.repository.UsuarioRepository;
@@ -27,13 +32,18 @@ public class RestauranteService {
     private final ProductoRepository productoRepo;
     private final PedidoRepository pedidoRepo;
     private final UsuarioRepository usuarioRepo;
+    private final CierreCajaRepository cierreCajaRepo;
     private final PasswordEncoder passwordEncoder;
 
-    public RestauranteService(ProductoRepository productoRepo, PedidoRepository pedidoRepo,
-                              UsuarioRepository usuarioRepo, PasswordEncoder passwordEncoder) {
+    public RestauranteService(ProductoRepository productoRepo,
+                              PedidoRepository pedidoRepo,
+                              UsuarioRepository usuarioRepo,
+                              CierreCajaRepository cierreCajaRepo,
+                              PasswordEncoder passwordEncoder) {
         this.productoRepo = productoRepo;
         this.pedidoRepo = pedidoRepo;
         this.usuarioRepo = usuarioRepo;
+        this.cierreCajaRepo = cierreCajaRepo;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -41,25 +51,35 @@ public class RestauranteService {
     public void inicializarMenu() {
         if (productoRepo.count() == 0) {
             productoRepo.saveAll(List.of(
-                new Producto("Hamburguesa Artesanal", 22000, "COMIDA"),
-                new Producto("Perro Caliente Especial", 14000, "COMIDA"),
-                new Producto("Limonada Natural", 6000, "BEBIDA"),
-                new Producto("Gaseosa Personal", 4500, "BEBIDA")
+                new Producto("Hamburguesa Artesanal", 22000, "COMIDA", 20),
+                new Producto("Perro Caliente Especial", 14000, "COMIDA", 20),
+                new Producto("Limonada Natural", 6000, "BEBIDA", 30),
+                new Producto("Gaseosa Personal", 4500, "BEBIDA", 30)
             ));
         }
     }
 
-    // --- GESTIÓN DE PRODUCTOS ---
-    public List<Producto> obtenerMenu() { return productoRepo.findAll(); }
-    public Producto agregarProductoAlMenu(Producto nuevo) { return productoRepo.save(nuevo); }
+    // --- GESTIÓN DE PRODUCTOS E INVENTARIO ---
+    public List<Producto> obtenerMenu() {
+        return productoRepo.findAll();
+    }
+
+    public Producto agregarProductoAlMenu(Producto nuevo) {
+        return productoRepo.save(nuevo);
+    }
+
     public Producto actualizarProducto(Long id, Producto datos) {
         Producto existente = productoRepo.findById(id).orElseThrow();
         existente.setNombre(datos.getNombre());
         existente.setPrecio(datos.getPrecio());
         existente.setCategoria(datos.getCategoria());
+        existente.setStock(datos.getStock());
         return productoRepo.save(existente);
     }
-    public void eliminarProducto(Long id) { productoRepo.deleteById(id); }
+
+    public void eliminarProducto(Long id) {
+        productoRepo.deleteById(id);
+    }
 
     // --- GESTIÓN DE EMPLEADOS ---
     public List<Map<String, Object>> listarEmpleados() {
@@ -76,7 +96,11 @@ public class RestauranteService {
         if (usuarioRepo.findByUsername(username).isPresent()) {
             throw new RuntimeException("El usuario ya existe");
         }
-        Usuario nuevo = new Usuario(username.trim().toLowerCase(), passwordEncoder.encode(password), rol.toUpperCase());
+        Usuario nuevo = new Usuario(
+                username.trim().toLowerCase(),
+                passwordEncoder.encode(password),
+                rol.toUpperCase()
+        );
         return usuarioRepo.save(nuevo);
     }
 
@@ -84,7 +108,8 @@ public class RestauranteService {
         usuarioRepo.deleteById(id);
     }
 
-    // --- PEDIDOS Y CÁLCULOS FISCALES ---
+    // --- PEDIDOS, STOCK Y CÁLCULOS FISCALES ---
+    @Transactional
     public Pedido crearPedido(String cliente, String documento, String metodoPago,
                               boolean incluirServicio, String atendidoPor, List<Long> idsProductos) {
         Map<Long, Long> conteoPorId = idsProductos.stream()
@@ -96,17 +121,30 @@ public class RestauranteService {
         for (Map.Entry<Long, Long> entrada : conteoPorId.entrySet()) {
             Producto prod = productoRepo.findById(entrada.getKey()).orElseThrow();
             int cantidad = entrada.getValue().intValue();
+
+            if (prod.getStock() < cantidad) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Stock insuficiente para " + prod.getNombre() + " (disponible: " + prod.getStock() + ")"
+                );
+            }
+
+            prod.setStock(prod.getStock() - cantidad);
+            productoRepo.save(prod);
+
             detalles.add(new DetallePedido(prod, cantidad));
             subtotal += prod.getPrecio() * cantidad;
         }
 
         double descuento = "EFECTIVO".equalsIgnoreCase(metodoPago) ? subtotal * 0.10 : 0.0;
         double baseGravable = subtotal - descuento;
-        double valorIva = baseGravable * 0.19; // IVA 19%
-        double servicioVoluntario = incluirServicio ? baseGravable * 0.10 : 0.0; // 10% Servicio opcional
+        double valorIva = baseGravable * 0.19;
+        double servicioVoluntario = incluirServicio ? baseGravable * 0.10 : 0.0;
         double totalFinal = baseGravable + valorIva + servicioVoluntario;
 
-        String docFinal = (documento == null || documento.isBlank()) ? "222222222222 (Consumidor Final)" : documento.trim();
+        String docFinal = (documento == null || documento.isBlank())
+                ? "222222222222 (Consumidor Final)"
+                : documento.trim();
 
         Pedido nuevoPedido = new Pedido(
                 cliente, docFinal, metodoPago.toUpperCase(), atendidoPor,
@@ -115,7 +153,9 @@ public class RestauranteService {
         return pedidoRepo.save(nuevoPedido);
     }
 
-    public List<Pedido> obtenerHistorial() { return pedidoRepo.findAll(); }
+    public List<Pedido> obtenerHistorial() {
+        return pedidoRepo.findAll();
+    }
 
     public Pedido actualizarEstadoPedido(Long id, String nuevoEstado) {
         Pedido pedido = pedidoRepo.findById(id).orElseThrow();
@@ -123,7 +163,7 @@ public class RestauranteService {
         return pedidoRepo.save(pedido);
     }
 
-    // --- ESTADÍSTICAS GENERALES Y POR EMPLEADO ---
+    // --- ESTADÍSTICAS Y REPORTES ---
     public Map<String, Object> obtenerEstadisticas() {
         List<Pedido> todos = pedidoRepo.findAll();
         double ingresosTotales = todos.stream().mapToDouble(Pedido::getTotalPagado).sum();
@@ -159,7 +199,10 @@ public class RestauranteService {
     }
 
     public Map<String, Object> obtenerReportePorFechas(LocalDate fechaInicio, LocalDate fechaFin) {
-        List<Pedido> filtrados = pedidoRepo.findByFechaBetween(fechaInicio.atStartOfDay(), fechaFin.atTime(LocalTime.MAX));
+        List<Pedido> filtrados = pedidoRepo.findByFechaBetween(
+                fechaInicio.atStartOfDay(),
+                fechaFin.atTime(LocalTime.MAX)
+        );
         double ingresos = filtrados.stream().mapToDouble(Pedido::getTotalPagado).sum();
         double promedio = filtrados.stream().mapToDouble(Pedido::getTotalPagado).average().orElse(0.0);
 
@@ -169,5 +212,54 @@ public class RestauranteService {
                 "ingresosTotales", ingresos,
                 "ticketPromedio", promedio
         );
+    }
+
+    // --- CIERRE DE CAJA DIARIO ---
+    public Map<String, Object> obtenerResumenCajaHoy() {
+        LocalDate hoy = LocalDate.now();
+        List<Pedido> pedidosHoy = pedidoRepo.findByFechaBetween(
+                hoy.atStartOfDay(),
+                hoy.atTime(LocalTime.MAX)
+        );
+
+        double efectivo = pedidosHoy.stream()
+                .filter(p -> "EFECTIVO".equalsIgnoreCase(p.getMetodoPago()))
+                .mapToDouble(Pedido::getTotalPagado)
+                .sum();
+        double tarjeta = pedidosHoy.stream()
+                .filter(p -> !"EFECTIVO".equalsIgnoreCase(p.getMetodoPago()))
+                .mapToDouble(Pedido::getTotalPagado)
+                .sum();
+        double iva = pedidosHoy.stream().mapToDouble(Pedido::getValorIva).sum();
+        double servicio = pedidosHoy.stream().mapToDouble(Pedido::getServicioVoluntario).sum();
+
+        return Map.of(
+                "fecha", hoy.toString(),
+                "totalPedidos", pedidosHoy.size(),
+                "totalEfectivoSistema", efectivo,
+                "totalTarjetaSistema", tarjeta,
+                "totalIva", iva,
+                "totalServicio", servicio,
+                "totalGeneral", efectivo + tarjeta
+        );
+    }
+
+    public CierreCaja registrarCierreCaja(double efectivoContado, String usuario) {
+        Map<String, Object> r = obtenerResumenCajaHoy();
+        CierreCaja cierre = new CierreCaja(
+                LocalDate.now(),
+                usuario,
+                (int) r.get("totalPedidos"),
+                (double) r.get("totalEfectivoSistema"),
+                (double) r.get("totalTarjetaSistema"),
+                (double) r.get("totalIva"),
+                (double) r.get("totalServicio"),
+                efectivoContado
+        );
+        return cierreCajaRepo.save(cierre);
+    }
+
+    public List<CierreCaja> listarCierresCaja() {
+        return cierreCajaRepo.findAll();
     }
 }
