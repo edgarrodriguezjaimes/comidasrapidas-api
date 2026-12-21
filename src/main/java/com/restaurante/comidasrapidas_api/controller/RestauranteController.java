@@ -1,9 +1,12 @@
 package com.restaurante.comidasrapidas_api.controller;
 
+import com.restaurante.comidasrapidas_api.model.CierreCaja;
+import com.restaurante.comidasrapidas_api.model.Cliente;
 import com.restaurante.comidasrapidas_api.model.Pedido;
 import com.restaurante.comidasrapidas_api.model.Producto;
 import com.restaurante.comidasrapidas_api.model.Usuario;
 import com.restaurante.comidasrapidas_api.service.RestauranteService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,6 +36,14 @@ public class RestauranteController {
         );
     }
 
+    // --- CLIENTES ---
+    @GetMapping("/clientes/{documento}")
+    public ResponseEntity<Cliente> buscarCliente(@PathVariable String documento) {
+        return service.buscarClientePorDocumento(documento)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     // --- MENÚ ---
     @GetMapping("/menu")
     public List<Producto> verMenu() {
@@ -57,13 +68,20 @@ public class RestauranteController {
     // --- PEDIDOS Y FACTURACIÓN ---
     @PostMapping("/pedidos")
     public Pedido registrarPedido(
-            @RequestParam String cliente,
+            @RequestParam(required = false, defaultValue = "CC") String tipoDocumento,
+            @RequestParam(required = false, defaultValue = "") String cliente,
             @RequestParam(required = false, defaultValue = "") String documento,
+            @RequestParam(required = false, defaultValue = "") String telefono,
+            @RequestParam(required = false, defaultValue = "") String correo,
+            @RequestParam(required = false, defaultValue = "INC") String regimenImpuesto,
             @RequestParam String metodoPago,
             @RequestParam(defaultValue = "false") boolean incluirServicio,
             Authentication auth,
             @RequestBody List<Long> idsProductos) {
-        return service.crearPedido(cliente, documento, metodoPago, incluirServicio, auth.getName(), idsProductos);
+        return service.crearPedido(
+            tipoDocumento, cliente, documento, telefono, correo,
+            regimenImpuesto, metodoPago, incluirServicio, auth.getName(), idsProductos
+        );
     }
 
     @GetMapping("/pedidos")
@@ -103,5 +121,22 @@ public class RestauranteController {
             @RequestParam LocalDate inicio,
             @RequestParam LocalDate fin) {
         return service.obtenerReportePorFechas(inicio, fin);
+    }
+
+    // --- CAJA Y ARQUEO DIARIO ---
+    @GetMapping("/caja/resumen")
+    public Map<String, Object> verResumenCaja() {
+        return service.obtenerResumenCajaHoy();
+    }
+
+    @GetMapping("/caja/cierres")
+    public List<CierreCaja> verCierresCaja() {
+        return service.listarCierresCaja();
+    }
+
+    @PostMapping("/caja/cerrar")
+    public CierreCaja cerrarCaja(@RequestBody Map<String, Double> body, Authentication auth) {
+        double efectivoContado = body.getOrDefault("efectivoContado", 0.0);
+        return service.registrarCierreCaja(efectivoContado, auth.getName());
     }
 }

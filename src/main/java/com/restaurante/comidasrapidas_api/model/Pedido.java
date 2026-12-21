@@ -20,11 +20,17 @@ public class Pedido {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private String numeroFactura;
+    private String tipoDocumentoCliente;
     private String nombreCliente;
-    private String documentoCliente; // Cédula o NIT
+    private String documentoCliente;
+    private String telefonoCliente;
+    private String correoCliente;
+    private String tipoImpuesto;
+    private double tarifaImpuesto;
     private String metodoPago;
     private String estado = "PENDIENTE";
-    private String atendidoPor; // Username del empleado que registró la venta
+    private String atendidoPor;
 
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JoinColumn(name = "pedido_id")
@@ -39,11 +45,18 @@ public class Pedido {
 
     public Pedido() {}
 
-    public Pedido(String nombreCliente, String documentoCliente, String metodoPago, String atendidoPor,
+    public Pedido(String tipoDocumentoCliente, String nombreCliente, String documentoCliente,
+                  String telefonoCliente, String correoCliente, String tipoImpuesto,
+                  double tarifaImpuesto, String metodoPago, String atendidoPor,
                   List<DetallePedido> detalles, double subtotal, double descuento,
                   double valorIva, double servicioVoluntario, double totalPagado) {
+        this.tipoDocumentoCliente = tipoDocumentoCliente;
         this.nombreCliente = nombreCliente;
         this.documentoCliente = documentoCliente;
+        this.telefonoCliente = telefonoCliente;
+        this.correoCliente = correoCliente;
+        this.tipoImpuesto = tipoImpuesto;
+        this.tarifaImpuesto = tarifaImpuesto;
         this.metodoPago = metodoPago;
         this.atendidoPor = atendidoPor;
         this.estado = "PENDIENTE";
@@ -57,8 +70,15 @@ public class Pedido {
     }
 
     public Long getId() { return id; }
+    public String getNumeroFactura() { return numeroFactura; }
+    public void setNumeroFactura(String numeroFactura) { this.numeroFactura = numeroFactura; }
+    public String getTipoDocumentoCliente() { return tipoDocumentoCliente; }
     public String getNombreCliente() { return nombreCliente; }
     public String getDocumentoCliente() { return documentoCliente; }
+    public String getTelefonoCliente() { return telefonoCliente; }
+    public String getCorreoCliente() { return correoCliente; }
+    public String getTipoImpuesto() { return tipoImpuesto; }
+    public double getTarifaImpuesto() { return tarifaImpuesto; }
     public String getMetodoPago() { return metodoPago; }
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
